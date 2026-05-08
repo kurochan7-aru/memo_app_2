@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>メモ</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="メモ">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:          #f0f9ff;
+      --surface:     #ffffff;
+      --border:      #bae6fd;
+      --text:        #0c4a6e;
+      --text-sub:    #7cb9d8;
+      --accent:      #0284c7;
+      --accent-dim:  #bae6fd;
+      --success:     #0d9488;
+      --safe-top:    env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body, #app {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 20px);
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #today-display {
+      font-size: 13px;
+      color: var(--text-sub);
+      letter-spacing: 0.08em;
+    }
+    #settings-btn {
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      cursor: pointer;
+      font-size: 18px;
+      padding: 4px;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    #settings-btn:hover { color: var(--text); }
+    #memo-input {
+      width: 100%;
+      flex: 1;
+      min-height: 200px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.8;
+      padding: 20px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      caret-color: var(--accent);
+      box-shadow: 0 2px 12px rgba(2, 132, 199, 0.06);
+    }
+    #memo-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 2px 16px rgba(2, 132, 199, 0.15);
+    }
+    #memo-input::placeholder { color: var(--text-sub); }
+    #send-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+    }
+    #send-btn:hover { background: #0369a1; }
+    #send-btn:active { transform: scale(0.98); }
+    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #status {
+      text-align: center;
+      font-size: 12px;
+      min-height: 18px;
+      color: var(--text-sub);
+    }
+    #status.success { color: var(--success); }
+    #status.error   { color: #e11d48; }
+
+    /* 設定モーダル */
+    #settings-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      padding: 40px 20px;
+      align-items: center;
+      justify-content: center;
+    }
+    #settings-overlay.open { display: flex; }
+    #settings-modal {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 8px 32px rgba(2, 132, 199, 0.15);
+    }
+    #settings-modal h2 { font-size: 15px; font-weight: 700; color: var(--text); }
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .settings-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .settings-input:focus { border-color: var(--accent); }
+    .hint {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .btn-cancel {
+      padding: 9px 18px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-sub);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-cancel:hover { background: var(--bg); }
+    .btn-save {
+      padding: 9px 18px;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-save:hover { background: #0369a1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="today-display"></span>
+    <button id="settings-btn" onclick="openSettings()" title="設定">⚙</button>
+  </header>
+  <textarea
+    id="memo-input"
+    placeholder="// 今、何を考えていますか？"
+    autofocus
+  ></textarea>
+  <div id="status"></div>
+  <button id="send-btn" onclick="send()">保存する</button>
+</div>
+
+<div id="settings-overlay" onclick="overlayClick(event)">
+  <div id="settings-modal">
+    <h2>⚙ 設定</h2>
+    <div>
+      <div class="field-label">ショートカット名</div>
+      <input type="text" class="settings-input" id="settings-shortcut"
+        placeholder="例: メモ保存">
+      <p class="hint">iOSショートカットアプリで作成したショートカットの名前を入力してください。</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSettings()">キャンセル</button>
+      <button class="btn-save" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateDateDisplay() {
+  const now = new Date();
+  document.getElementById('today-display').textContent = now.toLocaleDateString('ja-JP', {
+    year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+  });
+}
+updateDateDisplay();
+setInterval(updateDateDisplay, 60000);
+
+function getShortcutName() {
+  return localStorage.getItem('shortcutName') || '';
+}
+
+function openSettings() {
+  document.getElementById('settings-shortcut').value = getShortcutName();
+  document.getElementById('settings-overlay').classList.add('open');
+}
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('open');
+}
+function overlayClick(e) {
+  if (e.target === document.getElementById('settings-overlay')) closeSettings();
+}
+function saveSettings() {
+  const name = document.getElementById('settings-shortcut').value.trim();
+  localStorage.setItem('shortcutName', name);
+  closeSettings();
+  setStatus('設定を保存しました', 'success');
+}
+
+let statusTimer;
+function setStatus(msg, type = '') {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = type;
+  clearTimeout(statusTimer);
+  if (msg) statusTimer = setTimeout(() => { el.textContent = ''; el.className = ''; }, 3000);
+}
+
+function send() {
+  const input = document.getElementById('memo-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const shortcutName = getShortcutName();
+  if (!shortcutName) {
+    openSettings();
+    setStatus('先にショートカット名を設定してください', 'error');
+    return;
+  }
+
+  // shortcuts:// URL でiOSショートカットを起動
+  const url = `shortcuts://run-shortcut?name=${encodeURIComponent(shortcutName)}&input=text&text=${encodeURIComponent(text)}`;
+  window.location.href = url;
+
+  input.value = '';
+  input.focus();
+  setStatus('✓ ショートカットを起動しました', 'success');
+}
+
+document.getElementById('memo-input').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    send();
+  }
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(console.error);
+}
+
+if (!getShortcutName()) {
+  setTimeout(() => setStatus('⚙ 右上の設定からショートカット名を入力してください'), 500);
+}
+</script>
+</body>
+</html>
